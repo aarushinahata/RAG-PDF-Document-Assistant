@@ -1,0 +1,9 @@
+[theme]
+base = "light"
+primaryColor = "#4F46E5"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#172033"
+borderColor = "#E2E8F0"
+baseRadius = "medium"
+showWidgetBorder = true

@@ -1,8 +1,10 @@
-# Multi-PDF Chat Agent
+# RAG PDF Document Assistant
 
 An AI-powered Streamlit application for asking questions about multiple PDF documents. The app extracts PDF text, creates overlapping text chunks, stores embeddings in a local FAISS index, and uses Google Gemini with retrieved context to generate grounded answers.
 
 **Live demo:** https://rag-pdf-document-assistant.streamlit.app/
+
+**Repository:** [RAG-PDF-Document-Assistant](https://github.com/aarushinahata/RAG-PDF-Document-Assistant)
 
 ## Features
 
@@ -18,6 +20,7 @@ An AI-powered Streamlit application for asking questions about multiple PDF docu
 - Return an explicit message when an answer is not available in the uploaded context
 - Display the uploaded PDF filename and page number for retrieved sources
 - Show user-facing messages for API authentication, quota, timeout, and provider errors
+- Show a simple getting-started panel with example questions
 
 ## How It Works
 

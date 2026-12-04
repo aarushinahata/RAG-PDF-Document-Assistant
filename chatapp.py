@@ -125,8 +125,10 @@ def clear_chat_history():
 
 
 def main():
-    st.set_page_config(page_title="Multi-PDF chatbot", page_icon=":scroll:")
-    st.header("Multi-PDF's 📚 - Chat Agent 🤖")
+    st.set_page_config(
+        page_title="RAG PDF Document Assistant",
+        page_icon=":material/description:",
+    )
     st.session_state.setdefault("messages", [])
 
     api_key = os.getenv("GOOGLE_API_KEY")
@@ -141,6 +143,70 @@ def main():
         )
         st.stop()
 
+    with st.sidebar:
+        st.image(
+            "img/Robot.jpg",
+            alt="Robot assistant illustration",
+            width=140,
+        )
+        st.title("Your documents", icon=":material/folder_open:")
+        st.caption("Upload PDFs and process them before asking questions.")
+        pdf_docs = st.file_uploader(
+            "Upload PDF files",
+            type=["pdf"],
+            accept_multiple_files=True,
+        )
+        if pdf_docs:
+            st.caption(f"{len(pdf_docs)} PDF file(s) selected")
+        if st.button(
+            "Process documents",
+            icon=":material/auto_awesome:",
+            type="primary",
+            width="stretch",
+        ):
+            if not pdf_docs:
+                st.warning("Please upload at least one PDF file.")
+            else:
+                with st.spinner("Processing PDFs and building search index..."):
+                    documents = get_pdf_documents(pdf_docs)
+                    if not documents:
+                        st.warning("No extractable text found in the uploaded PDF(s).")
+                    else:
+                        text_chunks = get_text_chunks(documents)
+                        try:
+                            get_vector_store(text_chunks)
+                        except (GoogleGenerativeAIError, APIError) as error:
+                            st.error(get_api_error_message(error), icon=":material/error:")
+                        else:
+                            clear_chat_history()
+                            st.success("Documents processed. You can start chatting.")
+
+        st.button(
+            "Clear chat",
+            icon=":material/delete:",
+            on_click=clear_chat_history,
+            disabled=not st.session_state.messages,
+            width="stretch",
+        )
+        st.caption("Powered by Gemini, LangChain, and FAISS")
+
+    st.title("RAG PDF Document Assistant", icon=":material/description:")
+    st.caption(
+        "Upload your PDFs, ask questions in natural language, and get answers "
+        "grounded in your documents."
+    )
+    st.link_button(
+        "View project on GitHub",
+        "https://github.com/aarushinahata/RAG-PDF-Document-Assistant",
+        icon=":material/code:",
+    )
+
+    index_ready = os.path.isfile(os.path.join(FAISS_INDEX_DIR, "index.faiss"))
+    if index_ready:
+        st.badge("Documents ready", icon=":material/check_circle:", color="green")
+    else:
+        st.badge("Upload PDFs to get started", icon=":material/upload_file:")
+
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -149,8 +215,33 @@ def main():
                 for source_label in message["sources"]:
                     st.caption(source_label)
 
+    if not st.session_state.messages:
+        with st.container(border=True):
+            st.subheader(
+                "Your documents are ready" if index_ready else "Start with your PDFs",
+                icon=":material/auto_awesome:",
+            )
+            if index_ready:
+                st.write("Ask a question below. Answers include document and page references.")
+            else:
+                st.write(
+                    "Upload one or more PDF files in the sidebar, then process them "
+                    "to start asking questions."
+                )
+
+            st.markdown("**Try asking**")
+            sample_columns = st.columns(3)
+            sample_questions = (
+                "What are the main ideas?",
+                "Summarize the key findings.",
+                "Which pages explain the main concept?",
+            )
+            for column, question in zip(sample_columns, sample_questions):
+                with column.container(border=True, height="stretch"):
+                    st.caption(question)
+
     user_question = st.chat_input(
-        placeholder="Ask a question from the uploaded PDF files"
+        placeholder="Ask a question about your PDFs"
     )
 
     if user_question:
@@ -168,45 +259,6 @@ def main():
                 st.markdown("**Sources**")
                 for source_label in sources:
                     st.caption(source_label)
-
-    with st.sidebar:
-        st.image("img/Robot.jpg", alt="Robot assistant illustration")
-        st.write("---")
-        st.button("Clear chat", icon=":material/delete:", on_click=clear_chat_history)
-        st.write("---")
-
-        st.title("📁 PDF files")
-        pdf_docs = st.file_uploader(
-            "Upload your PDF files and click Submit & Process",
-            type=["pdf"],
-            accept_multiple_files=True,
-        )
-        if st.button("Submit & Process"):
-            if not pdf_docs:
-                st.warning("Please upload at least one PDF file.")
-            else:
-                with st.spinner("Processing..."):
-                    documents = get_pdf_documents(pdf_docs)
-                    if not documents:
-                        st.warning("No extractable text found in the uploaded PDF(s).")
-                    else:
-                        text_chunks = get_text_chunks(documents)
-                        try:
-                            get_vector_store(text_chunks)
-                        except (GoogleGenerativeAIError, APIError) as error:
-                            st.error(get_api_error_message(error), icon=":material/error:")
-                        else:
-                            clear_chat_history()
-                            st.success("Done")
-
-    st.markdown(
-        """
-        <div style="position: fixed; bottom: 0; left: 0; width: 100%; background-color: #0E1117; padding: 15px; text-align: center;">
-            © 2026 Multi-PDF Chat Agent
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 if __name__ == "__main__":
