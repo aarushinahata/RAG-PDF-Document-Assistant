@@ -2,7 +2,7 @@
 
 An AI-powered Streamlit application for asking questions about multiple PDF documents. The app extracts PDF text, creates overlapping text chunks, stores embeddings in a local FAISS index, and uses Google Gemini with retrieved context to generate grounded answers.
 
-**Live demo:** [https://multi-pdfschatappai-agent.streamlit.app/](https://multi-pdfschatappai-agent.streamlit.app/)
+**Live demo:** https://rag-pdf-document-assistant.streamlit.app/
 
 ## Features
 
