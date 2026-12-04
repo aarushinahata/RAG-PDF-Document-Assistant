@@ -48,7 +48,6 @@ An AI-powered Streamlit application for asking questions about multiple PDF docu
 |-- chatapp.py
 |-- requirements.txt
 |-- .env.example
-|-- docs/
 |-- faiss_index/
 |-- img/
 |-- LICENSE
@@ -141,7 +140,7 @@ python -m pip install -r requirements.txt
 python -m pytest tests -q
 ```
 
-The tests cover PDF text extraction, source metadata, text chunking, and Gemini API error messages.
+The tests cover text chunk source metadata and Gemini API error messages.
 
 ## Usage
 

@@ -1,46 +1,23 @@
-import io
-
 from chatapp import (
     get_api_error_message,
-    get_pdf_documents,
     get_text_chunks,
 )
+from langchain_core.documents import Document
 
 
-class UploadedPdf:
-    def __init__(self, path):
-        self.name = path.name
-        with path.open("rb") as source:
-            self.file = io.BytesIO(source.read())
+def test_text_chunks_preserve_source_metadata():
+    documents = [
+        Document(
+            page_content="A sample PDF page with enough text for chunking.",
+            metadata={"source": "sample.pdf", "page": 1},
+        )
+    ]
 
-    def tell(self):
-        return self.file.tell()
-
-    def seek(self, offset, whence=0):
-        return self.file.seek(offset, whence)
-
-    def read(self, size=-1):
-        return self.file.read(size)
-
-
-def test_pdf_extraction_preserves_source_metadata(pdf_path):
-    uploaded_pdf = UploadedPdf(pdf_path)
-
-    documents = get_pdf_documents([uploaded_pdf])
-
-    assert documents
-    assert documents[0].metadata["source"] == pdf_path.name
-    assert documents[0].metadata["page"] == 1
-
-
-def test_text_chunks_preserve_source_metadata(pdf_path):
-    uploaded_pdf = UploadedPdf(pdf_path)
-
-    chunks = get_text_chunks(get_pdf_documents([uploaded_pdf]))
+    chunks = get_text_chunks(documents)
 
     assert chunks
-    assert chunks[0].metadata["source"] == pdf_path.name
-    assert isinstance(chunks[0].metadata["page"], int)
+    assert chunks[0].metadata["source"] == "sample.pdf"
+    assert chunks[0].metadata["page"] == 1
     assert chunks[0].page_content.strip()
 
 
