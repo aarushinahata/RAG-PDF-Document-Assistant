@@ -16,7 +16,7 @@ load_dotenv()
 
 EMBEDDING_MODEL = "models/gemini-embedding-001"
 CHAT_MODEL = "gemini-3.5-flash-lite"
-FAISS_INDEX_DIR = "faiss_index"
+LEGACY_FAISS_INDEX_DIR = "faiss_index"
 
 
 def get_pdf_documents(pdf_docs):
@@ -52,9 +52,16 @@ def get_embeddings():
 
 
 def get_vector_store(text_chunks):
-    """Create and persist a local FAISS vector index from text chunks."""
-    vector_store = FAISS.from_documents(text_chunks, embedding=get_embeddings())
-    vector_store.save_local(FAISS_INDEX_DIR)
+    """Create a FAISS vector index for the current Streamlit session."""
+    return FAISS.from_documents(text_chunks, embedding=get_embeddings())
+
+
+def clear_legacy_faiss_index():
+    """Delete the old shared FAISS files so previously uploaded PDFs are discarded."""
+    for filename in ("index.faiss", "index.pkl"):
+        index_path = os.path.join(LEGACY_FAISS_INDEX_DIR, filename)
+        if os.path.isfile(index_path):
+            os.remove(index_path)
 
 
 def get_api_error_message(error):
@@ -104,15 +111,11 @@ def get_conversational_chain():
 
 def user_input(user_question):
     """Retrieve matching chunks from FAISS and generate an answer."""
-    if not os.path.exists(FAISS_INDEX_DIR):
+    vector_store = st.session_state.get("vector_store")
+    if vector_store is None:
         return "Please upload and process at least one PDF file first.", []
 
-    new_db = FAISS.load_local(
-        FAISS_INDEX_DIR,
-        get_embeddings(),
-        allow_dangerous_deserialization=True,
-    )
-    docs = new_db.similarity_search(user_question)
+    docs = vector_store.similarity_search(user_question)
     context = format_retrieved_context(docs)
 
     chain = get_conversational_chain()
@@ -137,12 +140,22 @@ def clear_chat_history():
     st.session_state.messages = []
 
 
+def clear_documents():
+    """Remove processed documents and chat from the current session."""
+    st.session_state.vector_store = None
+    st.session_state.document_sources = []
+    clear_chat_history()
+
+
 def main():
     st.set_page_config(
         page_title="RAG PDF Document Assistant",
         page_icon=":material/description:",
     )
+    clear_legacy_faiss_index()
     st.session_state.setdefault("messages", [])
+    st.session_state.setdefault("vector_store", None)
+    st.session_state.setdefault("document_sources", [])
 
     api_key = os.getenv("GOOGLE_API_KEY")
     if not api_key:
@@ -187,13 +200,31 @@ def main():
                     else:
                         text_chunks = get_text_chunks(documents)
                         try:
-                            get_vector_store(text_chunks)
+                            vector_store = get_vector_store(text_chunks)
                         except (GoogleGenerativeAIError, APIError) as error:
                             st.error(get_api_error_message(error), icon=":material/error:")
                         else:
+                            st.session_state.vector_store = vector_store
+                            st.session_state.document_sources = list(
+                                dict.fromkeys(
+                                    doc.metadata["source"] for doc in documents
+                                )
+                            )
                             clear_chat_history()
                             st.success("Documents processed. You can start chatting.")
 
+        index_ready = st.session_state.vector_store is not None
+        if index_ready:
+            st.caption(
+                f"{len(st.session_state.document_sources)} document(s) loaded for this session"
+            )
+        st.button(
+            "Clear documents",
+            icon=":material/delete_forever:",
+            on_click=clear_documents,
+            disabled=not index_ready,
+            width="stretch",
+        )
         st.button(
             "Clear chat",
             icon=":material/delete:",
@@ -214,7 +245,7 @@ def main():
         icon=":material/code:",
     )
 
-    index_ready = os.path.isfile(os.path.join(FAISS_INDEX_DIR, "index.faiss"))
+    index_ready = st.session_state.vector_store is not None
     if index_ready:
         st.badge("Documents ready", icon=":material/check_circle:", color="green")
     else:
@@ -254,7 +285,8 @@ def main():
                     st.caption(question)
 
     user_question = st.chat_input(
-        placeholder="Ask a question about your PDFs"
+        placeholder="Ask a question about your PDFs",
+        disabled=not index_ready,
     )
 
     if user_question:

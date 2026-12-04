@@ -1,6 +1,6 @@
 # RAG PDF Document Assistant
 
-An AI-powered Streamlit application for asking questions about multiple PDF documents. The app extracts PDF text, creates overlapping text chunks, stores embeddings in a local FAISS index, and uses Google Gemini with retrieved context to generate grounded answers.
+An AI-powered Streamlit application for asking questions about multiple PDF documents. The app extracts PDF text, creates overlapping text chunks, holds embeddings in a per-session in-memory FAISS index, and uses Google Gemini with retrieved context to generate grounded answers.
 
 **Live demo:** https://rag-pdf-document-assistant.streamlit.app/
 
@@ -30,7 +30,7 @@ An AI-powered Streamlit application for asking questions about multiple PDF docu
 1. Users upload one or more PDF documents.
 2. The application extracts text using `PyPDF2`.
 3. Text is split into chunks with `RecursiveCharacterTextSplitter`.
-4. Gemini embeddings are generated and stored in a local FAISS index.
+4. Gemini embeddings are generated and stored in an in-memory FAISS index for the current session.
 5. A user question retrieves the most relevant text chunks.
 6. LangChain passes the retrieved context and question to Gemini.
 7. The application displays the generated response in Streamlit.
@@ -52,7 +52,6 @@ An AI-powered Streamlit application for asking questions about multiple PDF docu
 |-- chatapp.py
 |-- requirements.txt
 |-- .env.example
-|-- faiss_index/
 |-- img/
 |-- LICENSE
 `-- README.md
@@ -149,10 +148,11 @@ The tests cover text chunk source metadata and Gemini API error messages.
 ## Usage
 
 1. Upload one or more PDF documents in the sidebar.
-2. Select **Submit & Process**.
-3. Wait until the FAISS index is created.
+2. Select **Process documents**.
+3. Wait until the session-only FAISS index is created.
 4. Enter a question in the main text field.
 5. Review the answer generated from the retrieved PDF context.
+6. Select **Clear documents** to remove the PDF index from this session.
 
 Example questions:
 
@@ -164,14 +164,16 @@ Example questions:
 
 - Never commit a `.env` file or API key.
 - Revoke and replace any API key that may have been exposed.
-- The local `.env` file and generated FAISS index are excluded by `.gitignore`.
+- Processed PDFs and their FAISS index are held in the current Streamlit session and are not shared across users.
+- Use **Clear documents** to remove the current session's index before leaving.
 - Uploaded documents should not contain secrets or confidential information.
 
 ## Limitations
 
 - Answers are limited to information successfully extracted from uploaded PDFs.
 - Scanned PDFs require OCR to become searchable.
-- The local FAISS index is replaced when new documents are processed.
+- The in-memory FAISS index is temporary and is lost when the Streamlit session ends or the app restarts.
+- Any legacy shared FAISS index files are removed when the updated app starts.
 - A new Gemini API key and quota are required for embedding and chat operations.
 
 ## Planned Improvements
