@@ -1,110 +1,179 @@
-# Multi-PDF-s 📚ChatApp AI Agent 🤖
+# Multi-PDF Chat Agent
 
-Meet MultiPDF Chat AI App! 🚀 Chat seamlessly with Multiple PDFs using Langchain, Google Gemini Pro &amp; FAISS Vector DB with Seamless Streamlit Deployment. Get instant, Accurate responses from Awesome Google Gemini OpenSource language Model. 📚💬 Transform your PDF experience now! 🔥✨
+An AI-powered Streamlit application for asking questions about multiple PDF documents. The app extracts PDF text, creates overlapping text chunks, stores embeddings in a local FAISS index, and uses Google Gemini with retrieved context to generate grounded answers.
 
-## 📝 Description
-The Multi-PDF's Chat Agent is a Streamlit-based web application designed to facilitate interactive conversations with a chatbot. The app allows users to upload multiple PDF documents, extract text information from them, and train a chatbot using this extracted content. Users can then engage in real-time conversations with the chatbot.
+**Live demo:** [https://multi-pdfschatappai-agent.streamlit.app/](https://multi-pdfschatappai-agent.streamlit.app/)
 
-## 📢Demo App with Streamlit Cloud (Visualize only)
+## Features
 
-[Launch App On Streamlit](https://multi-pdfschatappai-agent.streamlit.app/)
+- Upload and process multiple PDF files
+- Extract text from every PDF page
+- Split document text into overlapping chunks
+- Generate embeddings with Google Gemini
+- Retrieve relevant context using FAISS similarity search
+- Generate answers with Google Gemini through LangChain
+- Use a Streamlit interface for document processing and chat
+- Maintain chat history during the browser session
+- Provide a clear-chat action
+- Return an explicit message when an answer is not available in the uploaded context
+- Display the uploaded PDF filename and page number for retrieved sources
+- Show user-facing messages for API authentication, quota, timeout, and provider errors
 
-## 💻 Demo:
-![Demo 1: Chatbot Output](img/LLMframework.jpg)
+## How It Works
 
-## 🎯 How It Works:
-------------
+![Multi-PDF Chat Agent architecture](img/Architecture.jpg)
 
-![MultiPDF Chat App Diagram](img/Architecture.jpg)
+1. Users upload one or more PDF documents.
+2. The application extracts text using `PyPDF2`.
+3. Text is split into chunks with `RecursiveCharacterTextSplitter`.
+4. Gemini embeddings are generated and stored in a local FAISS index.
+5. A user question retrieves the most relevant text chunks.
+6. LangChain passes the retrieved context and question to Gemini.
+7. The application displays the generated response in Streamlit.
 
-The application follows these steps to provide responses to your questions:
+## Tech Stack
 
-1. **PDF Loading** : The app reads multiple PDF documents and extracts their text content.
+- Python
+- Streamlit
+- LangChain
+- Google Gemini API
+- FAISS
+- PyPDF2
+- python-dotenv
 
-2. **Text Chunking** : The extracted text is divided into smaller chunks that can be processed effectively.
+## Project Structure
 
-3. **Language Model** : The application utilizes a language model to generate vector representations (embeddings) of the text chunks.
+```text
+.
+|-- chatapp.py
+|-- requirements.txt
+|-- .env.example
+|-- docs/
+|-- faiss_index/
+|-- img/
+|-- LICENSE
+`-- README.md
+```
 
-4. **Similarity Matching** : When you ask a question, the app compares it with the text chunks and identifies the most semantically similar ones.
+## Prerequisites
 
-5. **Response Generation** : The selected chunks are passed to the language model, which generates a response based on the relevant content of the PDFs.
+- Python 3.10 or newer
+- A Google Gemini API key
 
-![Demo 2: Chatbot Output](img/LLMApp.jpg)
-
---- 
-## 🎯 Key Features
-
-- **Adaptive Chunking**: Our Sliding Window Chunking technique dynamically adjusts window size and position for RAG, balancing fine-grained and coarse-grained data access based on data complexity and context.
-
-- **Multi-Document Conversational QA**: Supports simple and multi-hop queries across multiple documents simultaneously, breaking the single-document limitation.
-
-- **File Compatibility**: Supports both PDF and TXT file formats.
-
-- **LLM Model Compatibility**: Supports Google Gemini Pro, OpenAI GPT 3, Anthropic Claude, Llama2 and other open-source LLMs.
-
-
-![Demo 3: Chatbot Output](img/LLMAgents.jpg)
-
-
-## 🌟Requirements
-
-- **Streamlit** : A Python library for building web applications with interactive elements.
-- **google-generativeai** : It is a package that provides generative AI capabilities for chatbots and virtual agents. It can be used in a variety of applications such as content generation, dialogue agents, summarization and classification systems and more.
-- **python-dotenv** : A library for loading environment variables from a `.env` file. This is commonly used to store configuration settings, API keys, and other sensitive information outside of your code.
-- **langchain** : A custom library for natural language processing tasks, including conversational retrieval, text splitting, embeddings, vector stores, chat models, and memory.
-- **PyPDF2** : PyPDF2 is a library for reading and manipulating PDF files in Python. It can be used to merge, split, and modify PDFs. In the context of a multipdf chatbot, PyPDF2 could be used to handle the manipulation and generation of PDF files based on user input or responses.
-- **faiss-cpu** : FAISS (Facebook AI Similarity Search) is a library developed by Facebook for efficient similarity search, Machine Learning Embeddings,Information Retrieval, content-based filtering and clustering of dense vectors.
-- **langchain_google_genai** : It is a package that provides an integration between LangChain and Google’s generative-ai SDK. It contains classes that extend the Embeddings class and provide methods for generating embeddings. The package can be used in a multipdf chatbot application to extract textual data from PDF documents and generate Accurate responses to user queries.
-
-![Demo 4: Chatbot Output](img/CALMOutput.jpg)
----
-
-## ▶️Installation
+## Local Setup
 
 Clone the repository:
 
-`git clone https://github.com/GURPREETKAURJETHRA/Multi-PDFs_ChatApp_AI-Agent.git`
+```bash
+git clone https://github.com/aarushinahata/RAG-PDF-Document-Assistant.git
+cd RAG-PDF-Document-Assistant
+```
 
-Install the required Python packages:
+Create a virtual environment:
 
-`pip install -r requirements.txt`
+```bash
+python -m venv .venv
+```
 
-Set up your Google API key from `https://makersuite.google.com/app/apikey` by creating a .env file in the root directory of the project with the following contents:
+Activate it on Windows:
 
-`GOOGLE_API_KEY =<your-api-key-here>`
+```powershell
+.venv\Scripts\Activate.ps1
+```
 
-Run the Streamlit app:
+Install dependencies:
 
-`streamlit run app.py`
+```bash
+python -m pip install -r requirements.txt
+```
 
----
-## 💡Usage
+Create a local environment file:
 
-To use the Multi-PDF-s 📚ChatApp AI Agent 🤖, U can have glimpse of look by clicking on this link : [Launch App On Streamlit](https://multi-pdfschatappai-agent.streamlit.app/). To run app, fork app and follow the below steps to start using it. Use the sidebar to upload PDF files and train the chatbot. Once trained, you can have conversations with the chatbot by entering questions in the text input field.
+```bash
+copy .env.example .env
+```
 
-In case You want to run & implement project on your system then follow these steps:
+Replace `your_google_api_key_here` in `.env` with a valid Gemini API key.
 
-1. Ensure that you have installed the required dependencies and added the **Google API key to the `.env` file** (MUST).
-2. Run the `app.py` file using the Streamlit CLI. Execute the following command:
+Start the application:
+
+```bash
+streamlit run chatapp.py
+```
+
+Open `http://localhost:8501` in a browser.
+
+## Deploy to Streamlit Community Cloud
+
+1. Push this repository to GitHub.
+2. Open Streamlit Community Cloud and create a new app.
+3. Select this repository and set the main file to `chatapp.py`.
+4. In **App settings → Secrets**, add:
+
+   ```toml
+   GOOGLE_API_KEY = "your_google_api_key"
    ```
-   streamlit run app.py
-   ```
-3. The application will launch in your default web browser, displaying the user interface.
-4. Upload multiple PDF documents into the app by following the provided instructions at sidebar. On the sidebar, you'll find an option to upload PDF documents. Click on the "Upload your documents here and click on Process" button and select one or more PDF files. 
-5. Don't forget to click on Submit & Process Button.
-6. Ask questions in natural language about the loaded PDFs using the chat interface.
-7. Chatting with the Documents: After uploading and processing the PDF documents, you can ask questions by typing them in the text input field. Press Enter or click the "Ask" button to submit your question.
 
-The application will use conversational AI to provide responses based on the content of the uploaded documents. The responses will be displayed in the chat interface.
+5. Deploy the app. The app reads `GOOGLE_API_KEY` from Streamlit Secrets in the cloud and from `.env` locally.
 
----
-## ©️ License 🪪 
+## Run with Docker
 
-Distributed under the MIT License. See `LICENSE` for more information.
+Build the image:
 
----
+```bash
+docker build -t multi-pdf-chat-agent .
+```
 
-#### **If you like this LLM Project do drop ⭐ to this repo**
-#### Follow me on [![LinkedIn](https://img.shields.io/badge/linkedin-%230077B5.svg?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/gurpreetkaurjethra/) &nbsp; [![GitHub](https://img.shields.io/badge/github-%23121011.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/GURPREETKAURJETHRA/)
+Run the container:
 
----
+```bash
+docker run --name multi-pdf-chat-agent -p 8501:8501 --env-file .env multi-pdf-chat-agent
+```
+
+Open `http://localhost:8501` in a browser. Docker reads the Gemini key from `.env`, which is excluded from both Git and the image.
+
+## Run Tests
+
+Install the project dependencies, including pytest:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest tests -q
+```
+
+The tests cover PDF text extraction, source metadata, text chunking, and Gemini API error messages.
+
+## Usage
+
+1. Upload one or more PDF documents in the sidebar.
+2. Select **Submit & Process**.
+3. Wait until the FAISS index is created.
+4. Enter a question in the main text field.
+5. Review the answer generated from the retrieved PDF context.
+
+Example questions:
+
+- What are the main topics covered in these documents?
+- Summarize the key findings.
+- Which document discusses transformers or large language models?
+
+## Security
+
+- Never commit a `.env` file or API key.
+- Revoke and replace any API key that may have been exposed.
+- The local `.env` file and generated FAISS index are excluded by `.gitignore`.
+- Uploaded documents should not contain secrets or confidential information.
+
+## Limitations
+
+- Answers are limited to information successfully extracted from uploaded PDFs.
+- Scanned PDFs require OCR to become searchable.
+- The local FAISS index is replaced when new documents are processed.
+- A new Gemini API key and quota are required for embedding and chat operations.
+
+## Planned Improvements
+
+- Add streaming responses
+- Add retrieval and answer evaluation tests
+- Support persistent vector storage
+- Add authentication and usage limits

@@ -1,116 +1,213 @@
-import streamlit as st
-from PyPDF2 import PdfReader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
 import os
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
-import google.generativeai as genai
-from langchain.vectorstores import FAISS
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain.chains.question_answering import load_qa_chain
-from langchain.prompts import PromptTemplate
+
+import streamlit as st
 from dotenv import load_dotenv
+from langchain_community.vectorstores import FAISS
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import PromptTemplate
+from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain_google_genai._common import GoogleGenerativeAIError
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from PyPDF2 import PdfReader
+from langchain_core.documents import Document
+from google.genai.errors import APIError
 
 load_dotenv()
-# os.getenv("GOOGLE_API_KEY")
-genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
 
-def get_pdf_text(pdf_docs):
-    text=""
+EMBEDDING_MODEL = "models/gemini-embedding-001"
+CHAT_MODEL = "gemini-3.5-flash-lite"
+FAISS_INDEX_DIR = "faiss_index"
+
+
+def get_pdf_documents(pdf_docs):
+    """Extract text from PDFs while retaining source filename and page metadata."""
+    documents = []
     for pdf in pdf_docs:
-        pdf_reader= PdfReader(pdf)
-        for page in pdf_reader.pages:
-            text+= page.extract_text()
-    return  text
+        pdf_reader = PdfReader(pdf)
+        for page_number, page in enumerate(pdf_reader.pages, start=1):
+            page_text = page.extract_text()
+            if page_text:
+                documents.append(
+                    Document(
+                        page_content=page_text,
+                        metadata={
+                            "source": getattr(pdf, "name", "Uploaded PDF"),
+                            "page": page_number,
+                        },
+                    )
+                )
+    return documents
 
 
+def get_text_chunks(documents):
+    """Split extracted PDF documents into overlapping chunks for embedding."""
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=5000, chunk_overlap=500)
+    return text_splitter.split_documents(documents)
 
-def get_text_chunks(text):
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=50000, chunk_overlap=1000)
-    chunks = text_splitter.split_text(text)
-    return chunks
+
+@st.cache_resource
+def get_embeddings():
+    """Return a cached Gemini embeddings client."""
+    return GoogleGenerativeAIEmbeddings(model=EMBEDDING_MODEL)
 
 
 def get_vector_store(text_chunks):
-    embeddings = GoogleGenerativeAIEmbeddings(model = "models/embedding-001")
-    vector_store = FAISS.from_texts(text_chunks, embedding=embeddings)
-    vector_store.save_local("faiss_index")
+    """Create and persist a local FAISS vector index from text chunks."""
+    vector_store = FAISS.from_documents(text_chunks, embedding=get_embeddings())
+    vector_store.save_local(FAISS_INDEX_DIR)
 
 
+def get_api_error_message(error):
+    """Convert provider failures into concise, safe UI messages."""
+    error_text = str(error).lower()
+    if "429" in error_text or "resource_exhausted" in error_text:
+        return "Gemini quota was exceeded or temporarily unavailable. Please wait and try again."
+    if "401" in error_text or "403" in error_text or "api key" in error_text:
+        return "Gemini authentication failed. Check your GOOGLE_API_KEY."
+    if "timeout" in error_text or "timed out" in error_text:
+        return "Gemini timed out. Please try again."
+    return "Gemini could not process the request. Please try again later."
+
+
+@st.cache_resource
 def get_conversational_chain():
-
+    """Build the RAG prompt and Gemini chat chain."""
     prompt_template = """
     Answer the question as detailed as possible from the provided context, make sure to provide all the details, if the answer is not in
-    provided context just say, "answer is not available in the context", don't provide the wrong answer\n\n
-    Context:\n {context}?\n
-    Question: \n{question}\n
+    provided context just say, "answer is not available in the context", don't provide the wrong answer
+
+    Context:
+    {context}
+
+    Question:
+    {question}
 
     Answer:
     """
-
-    model = ChatGoogleGenerativeAI(model="gemini-pro", temperature=0.3)
-
-    prompt = PromptTemplate(template = prompt_template, input_variables = ["context", "question"])
-    chain = load_qa_chain(model, chain_type="stuff", prompt=prompt)
-
-    return chain
-
+    model = ChatGoogleGenerativeAI(model=CHAT_MODEL, temperature=0.3)
+    prompt = PromptTemplate(template=prompt_template, input_variables=["context", "question"])
+    return prompt | model | StrOutputParser()
 
 
 def user_input(user_question):
-    embeddings = GoogleGenerativeAIEmbeddings(model = "models/embedding-001")
-    
-    new_db = FAISS.load_local("faiss_index", embeddings)
+    """Retrieve matching chunks from FAISS and generate an answer."""
+    if not os.path.exists(FAISS_INDEX_DIR):
+        return "Please upload and process at least one PDF file first.", []
+
+    new_db = FAISS.load_local(
+        FAISS_INDEX_DIR,
+        get_embeddings(),
+        allow_dangerous_deserialization=True,
+    )
     docs = new_db.similarity_search(user_question)
+    context = "\n\n".join(doc.page_content for doc in docs)
 
     chain = get_conversational_chain()
+    try:
+        with st.spinner("Generating answer..."):
+            response_text = chain.invoke({"context": context, "question": user_question})
+    except (GoogleGenerativeAIError, APIError) as error:
+        return get_api_error_message(error), []
 
-    
-    response = chain(
-        {"input_documents":docs, "question": user_question}
-        , return_only_outputs=True)
+    sources = []
+    for doc in docs:
+        source = doc.metadata.get("source", "Uploaded PDF")
+        page = doc.metadata.get("page")
+        source_label = f"{source}, page {page}" if page else source
+        if source_label not in sources:
+            sources.append(source_label)
+    return response_text, sources
 
-    print(response)
-    st.write("Reply: ", response["output_text"])
 
-
+def clear_chat_history():
+    """Clear all chat messages while preserving the processed PDF index."""
+    st.session_state.messages = []
 
 
 def main():
-    st.set_page_config("Multi PDF Chatbot", page_icon = ":scroll:")
-    st.header("Multi-PDF's 📚 - Chat Agent 🤖 ")
+    st.set_page_config(page_title="Multi-PDF chatbot", page_icon=":scroll:")
+    st.header("Multi-PDF's 📚 - Chat Agent 🤖")
+    st.session_state.setdefault("messages", [])
 
-    user_question = st.text_input("Ask a Question from the PDF Files uploaded .. ✍️📝")
+    api_key = os.getenv("GOOGLE_API_KEY")
+    if not api_key:
+        api_key = st.secrets.get("GOOGLE_API_KEY")
+        if api_key:
+            os.environ["GOOGLE_API_KEY"] = api_key
+
+    if not api_key:
+        st.error(
+            "GOOGLE_API_KEY is missing. Add it to local .env or Streamlit Secrets.",
+        )
+        st.stop()
+
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+            if message["role"] == "assistant" and message.get("sources"):
+                st.markdown("**Sources**")
+                for source_label in message["sources"]:
+                    st.caption(source_label)
+
+    user_question = st.chat_input(
+        placeholder="Ask a question from the uploaded PDF files"
+    )
 
     if user_question:
-        user_input(user_question)
+        st.session_state.messages.append({"role": "user", "content": user_question, "sources": []})
+        with st.chat_message("user"):
+            st.markdown(user_question)
+
+        response_text, sources = user_input(user_question)
+        st.session_state.messages.append(
+            {"role": "assistant", "content": response_text, "sources": sources}
+        )
+        with st.chat_message("assistant"):
+            st.markdown(response_text)
+            if sources:
+                st.markdown("**Sources**")
+                for source_label in sources:
+                    st.caption(source_label)
 
     with st.sidebar:
-
-        st.image("img/Robot.jpg")
+        st.image("img/Robot.jpg", alt="Robot assistant illustration")
         st.write("---")
-        
-        st.title("📁 PDF File's Section")
-        pdf_docs = st.file_uploader("Upload your PDF Files & \n Click on the Submit & Process Button ", accept_multiple_files=True)
+        st.button("Clear chat", icon=":material/delete:", on_click=clear_chat_history)
+        st.write("---")
+
+        st.title("📁 PDF files")
+        pdf_docs = st.file_uploader(
+            "Upload your PDF files and click Submit & Process",
+            type=["pdf"],
+            accept_multiple_files=True,
+        )
         if st.button("Submit & Process"):
-            with st.spinner("Processing..."): # user friendly message.
-                raw_text = get_pdf_text(pdf_docs) # get the pdf text
-                text_chunks = get_text_chunks(raw_text) # get the text chunks
-                get_vector_store(text_chunks) # create vector store
-                st.success("Done")
-        
-        st.write("---")
-        st.image("img/gkj.jpg")
-        st.write("AI App created by @ Gurpreet Kaur")  # add this line to display the image
-
+            if not pdf_docs:
+                st.warning("Please upload at least one PDF file.")
+            else:
+                with st.spinner("Processing..."):
+                    documents = get_pdf_documents(pdf_docs)
+                    if not documents:
+                        st.warning("No extractable text found in the uploaded PDF(s).")
+                    else:
+                        text_chunks = get_text_chunks(documents)
+                        try:
+                            get_vector_store(text_chunks)
+                        except (GoogleGenerativeAIError, APIError) as error:
+                            st.error(get_api_error_message(error), icon=":material/error:")
+                        else:
+                            clear_chat_history()
+                            st.success("Done")
 
     st.markdown(
         """
         <div style="position: fixed; bottom: 0; left: 0; width: 100%; background-color: #0E1117; padding: 15px; text-align: center;">
-            © <a href="https://github.com/gurpreetkaurjethra" target="_blank">Gurpreet Kaur Jethra</a> | Made with ❤️
+            © 2026 Multi-PDF Chat Agent
         </div>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
+
 
 if __name__ == "__main__":
     main()
