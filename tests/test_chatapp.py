@@ -1,5 +1,6 @@
 from chatapp import (
     get_api_error_message,
+    format_retrieved_context,
     get_text_chunks,
 )
 from langchain_core.documents import Document
@@ -19,6 +20,18 @@ def test_text_chunks_preserve_source_metadata():
     assert chunks[0].metadata["source"] == "sample.pdf"
     assert chunks[0].metadata["page"] == 1
     assert chunks[0].page_content.strip()
+
+
+def test_retrieved_context_includes_source_page_and_text():
+    document = Document(
+        page_content="The document explains retrieval-augmented generation.",
+        metadata={"source": "research.pdf", "page": 7},
+    )
+
+    context = format_retrieved_context([document])
+
+    assert "[Source: research.pdf, page 7]" in context
+    assert document.page_content in context
 
 
 def test_quota_error_has_user_facing_message():

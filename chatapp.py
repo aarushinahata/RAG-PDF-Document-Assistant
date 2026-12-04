@@ -69,12 +69,25 @@ def get_api_error_message(error):
     return "Gemini could not process the request. Please try again later."
 
 
+def format_retrieved_context(documents):
+    """Include source locations so the model can answer page-reference questions."""
+    context_parts = []
+    for doc in documents:
+        source = doc.metadata.get("source", "Uploaded PDF")
+        page = doc.metadata.get("page")
+        location = f"{source}, page {page}" if page else source
+        context_parts.append(f"[Source: {location}]\n{doc.page_content}")
+    return "\n\n".join(context_parts)
+
+
 @st.cache_resource
 def get_conversational_chain():
     """Build the RAG prompt and Gemini chat chain."""
     prompt_template = """
-    Answer the question as detailed as possible from the provided context, make sure to provide all the details, if the answer is not in
-    provided context just say, "answer is not available in the context", don't provide the wrong answer
+    Answer using only the provided context. Each excerpt starts with a source filename
+    and page number. Use those labels when asked where information appears, and never
+    invent a source or page. If the answer is not in the context, say
+    "answer is not available in the context".
 
     Context:
     {context}
@@ -100,7 +113,7 @@ def user_input(user_question):
         allow_dangerous_deserialization=True,
     )
     docs = new_db.similarity_search(user_question)
-    context = "\n\n".join(doc.page_content for doc in docs)
+    context = format_retrieved_context(docs)
 
     chain = get_conversational_chain()
     try:
@@ -234,7 +247,7 @@ def main():
             sample_questions = (
                 "What are the main ideas?",
                 "Summarize the key findings.",
-                "Which pages explain the main concept?",
+                "On which pages does [topic] appear?",
             )
             for column, question in zip(sample_columns, sample_questions):
                 with column.container(border=True, height="stretch"):

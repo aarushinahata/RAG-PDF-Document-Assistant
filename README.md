@@ -19,6 +19,7 @@ An AI-powered Streamlit application for asking questions about multiple PDF docu
 - Provide a clear-chat action
 - Return an explicit message when an answer is not available in the uploaded context
 - Display the uploaded PDF filename and page number for retrieved sources
+- Include source page metadata in the model context for page-location questions
 - Show user-facing messages for API authentication, quota, timeout, and provider errors
 - Show a simple getting-started panel with example questions
 
